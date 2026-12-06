@@ -1,7 +1,9 @@
 from pathlib import Path
+
 import pytest
-from image_yolo_faces.cli import cli
 from click.testing import CliRunner
+
+from image_yolo_faces.cli import cli
 
 
 def test_resolve_workspaces_root_uses_the_environment(
