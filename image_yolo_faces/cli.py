@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import shutil
 import time
+from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Any, Iterator, Sequence, Tuple
+from typing import Any
 
 import click
 
@@ -14,8 +15,8 @@ from .ingest import (
     DEFAULT_MODEL_REPO,
     DEFAULT_PERSON_GROUPING_STRATEGY,
     DEFAULT_PERSON_THRESHOLD,
-    FaceEncoder,
     IMAGE_EXTENSIONS,
+    FaceEncoder,
     ModelLike,
     hashes_for_file,
     load_face_encoder,
@@ -25,18 +26,18 @@ from .ingest import (
 )
 from .workspaces import (
     DEFAULT_WORKSPACE_NAME,
+    WORKSPACES_DIR_ENV,
     ensure_workspace_layout,
     normalize_report_media_paths,
     resolve_workspaces_root,
-    validate_workspace_name,
     uniquify_filename,
+    validate_workspace_name,
     workspace_photos_dir,
     workspace_report_path,
-    WORKSPACES_DIR_ENV,
 )
 
 
-def iter_images(paths: Sequence[Path], recursive: bool) -> Iterator[Tuple[Path, Path]]:
+def iter_images(paths: Sequence[Path], recursive: bool) -> Iterator[tuple[Path, Path]]:
     for root in paths:
         if root.is_file():
             if root.suffix.lower() in IMAGE_EXTENSIONS:
@@ -128,26 +129,25 @@ def load_existing_report(
             [],
         )
 
-    if group_by_person:
-        if (
-            raw_report.get("group_by_person") is not True
-            or raw_report.get("embedding_model") != embedding_model
-            or raw_report.get("person_similarity_threshold") != person_threshold
-            or raw_report.get("person_grouping_strategy")
-            != DEFAULT_PERSON_GROUPING_STRATEGY
-        ):
-            return (
-                default_report(
-                    model_repo,
-                    model_file,
-                    confidence,
-                    group_by_person,
-                    embedding_model,
-                    person_threshold,
-                ),
-                {},
-                [],
-            )
+    if group_by_person and (
+        raw_report.get("group_by_person") is not True
+        or raw_report.get("embedding_model") != embedding_model
+        or raw_report.get("person_similarity_threshold") != person_threshold
+        or raw_report.get("person_grouping_strategy")
+        != DEFAULT_PERSON_GROUPING_STRATEGY
+    ):
+        return (
+            default_report(
+                model_repo,
+                model_file,
+                confidence,
+                group_by_person,
+                embedding_model,
+                person_threshold,
+            ),
+            {},
+            [],
+        )
 
     images = raw_report.get("images", [])
     if not isinstance(images, list):
@@ -332,7 +332,7 @@ def build_report(
     "--show-config", is_flag=True, help="Show the resolved configuration and exit."
 )
 def cli(
-    inputs: Tuple[Path, ...],
+    inputs: tuple[Path, ...],
     workspaces_dir: Path | None,
     workspace_name: str,
     recursive: bool,

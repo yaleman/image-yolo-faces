@@ -7,15 +7,16 @@ import re
 import shutil
 import threading
 import time
-from io import BytesIO
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from io import BytesIO
 from pathlib import Path
-from typing import Any, Awaitable, Callable, TypedDict, cast
+from typing import Any, TypedDict, cast
 from urllib.parse import quote, urlencode
 
 import click
 import uvicorn
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -31,11 +32,11 @@ from .ingest import (
     DEFAULT_MODEL_FILE,
     DEFAULT_MODEL_REPO,
     DEFAULT_PERSON_THRESHOLD,
-    FaceEncoder,
     IMAGE_EXTENSIONS,
+    FaceEncoder,
     ModelLike,
-    image_added_at,
     hashes_for_file,
+    image_added_at,
     load_face_encoder,
     load_model,
     normalize_image_entry,
@@ -54,8 +55,8 @@ from .workspaces import (
     resolve_workspaces_root,
     validate_workspace_name,
     workspace_exports_dir,
-    workspace_photos_dir,
     workspace_original_media_path,
+    workspace_photos_dir,
     workspace_report_path,
 )
 
@@ -88,7 +89,7 @@ def resolve_media_path(report_path: Path, value: str | None) -> Path | None:
     return (report_path.parent / path).resolve()
 
 
-def original_media_path(store: "ReportStore", value: str | Path) -> Path:
+def original_media_path(store: ReportStore, value: str | Path) -> Path:
     return workspace_original_media_path(
         store.workspaces_root, store.workspace_name, value
     )
@@ -217,7 +218,7 @@ def image_sort_key(entry: dict[str, Any], sort_value: str) -> tuple[Any, ...]:
 
 
 def person_added_sort_key(
-    store: "ReportStore",
+    store: ReportStore,
     person: dict[str, Any] | None,
     image_lookup: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[int, str, int]:
@@ -253,7 +254,7 @@ def person_added_sort_key(
 
 
 def sort_persons(
-    store: "ReportStore", people: list[tuple[int, dict[str, Any]]], sort_value: str
+    store: ReportStore, people: list[tuple[int, dict[str, Any]]], sort_value: str
 ) -> list[tuple[int, dict[str, Any]]]:
     if normalized_people_sort(sort_value) == "added":
         image_lookup = store.image_index()
@@ -265,7 +266,7 @@ def sort_persons(
 
 
 def sort_image_groups(
-    store: "ReportStore", groups: list[dict[str, Any]], sort_value: str
+    store: ReportStore, groups: list[dict[str, Any]], sort_value: str
 ) -> list[dict[str, Any]]:
     if normalized_image_sort(sort_value) == "filename":
         return sorted(
@@ -746,7 +747,7 @@ class ReportStore:
     _face_encoder: FaceEncoder | None = field(default=None, init=False, repr=False)
 
     @classmethod
-    def open(cls, report_path: Path) -> "ReportStore":
+    def open(cls, report_path: Path) -> ReportStore:
         return cls(report_path=report_path, report=load_report(report_path))
 
     @property
@@ -1433,7 +1434,7 @@ class ReportStore:
     def transfer_person_to_workspace(
         self,
         person_id: int,
-        target_store: "ReportStore",
+        target_store: ReportStore,
         move_linked_images: bool,
     ) -> tuple[int, set[str], set[str]]:
         if self.workspace_dir == target_store.workspace_dir:
@@ -2428,7 +2429,7 @@ class App:
 
         @app.post("/uploads")
         async def upload_image(
-            request: Request, image: list[UploadFile] = File(...)
+            request: Request, image: list[UploadFile]
         ) -> JSONResponse:
             store = current_store(request)
             uploads = image or []
@@ -2450,7 +2451,7 @@ class App:
                                 "detail": str(exc.detail),
                             }
                         )
-                    except Exception:
+                    except Exception:  # noqa: BLE001
                         results.append(
                             {
                                 "status": "error",
@@ -2513,7 +2514,7 @@ class App:
         def split_person_images(
             request: Request,
             person_id: int,
-            selected_images: list[str] = Form(default=[]),
+            selected_images: list[str],
             new_name: str = Form(""),
         ) -> RedirectResponse:
             store = current_store(request)
@@ -2629,17 +2630,16 @@ class App:
             first_store, second_store = sorted(
                 [source_store, target_store], key=lambda item: str(item.report_path)
             )
-            with first_store.lock:
-                with second_store.lock:
-                    new_person_id, source_affected, target_affected = (
-                        source_store.transfer_person_to_workspace(
-                            person_id, target_store, move_linked
-                        )
+            with first_store.lock, second_store.lock:
+                new_person_id, source_affected, target_affected = (
+                    source_store.transfer_person_to_workspace(
+                        person_id, target_store, move_linked
                     )
-                    source_store.save()
-                    target_store.save()
-                    source_store.re_render_images(source_affected)
-                    target_store.re_render_images(target_affected)
+                )
+                source_store.save()
+                target_store.save()
+                source_store.re_render_images(source_affected)
+                target_store.re_render_images(target_affected)
 
             response = RedirectResponse(url=f"/people/{new_person_id}", status_code=303)
             set_workspace_cookie(response, cleaned_target_workspace)

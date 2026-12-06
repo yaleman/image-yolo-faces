@@ -148,9 +148,7 @@ def main() -> None:
     total_rate = total_rendered / total_elapsed if total_elapsed > 0 else 0.0
     min_duration = format_millis(min(total_durations)) if total_durations else "0.0ms"
     p99_duration = (
-        format_millis(percentile(total_durations, 99.0))
-        if total_durations
-        else "0.0ms"
+        format_millis(percentile(total_durations, 99.0)) if total_durations else "0.0ms"
     )
     max_duration = format_millis(max(total_durations)) if total_durations else "0.0ms"
     print(
