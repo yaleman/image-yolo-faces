@@ -3,9 +3,10 @@ from __future__ import annotations
 import colorsys
 import hashlib
 import warnings
+from collections.abc import Mapping, Sequence
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Mapping, Protocol, Sequence, cast
+from typing import Any, Protocol, cast
 
 from supervision import Detections
 
@@ -246,9 +247,9 @@ def person_box_color(person_id: int) -> tuple[int, int, int]:
     hue = (person_id * 0.618033988749895) % 1.0
     red, green, blue = colorsys.hsv_to_rgb(hue, 0.75, 0.95)
     return (
-        int(round(red * 255)),
-        int(round(green * 255)),
-        int(round(blue * 255)),
+        round(red * 255),
+        round(green * 255),
+        round(blue * 255),
     )
 
 

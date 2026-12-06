@@ -9,7 +9,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
-import image_yolo_faces.webui as webui
+from image_yolo_faces import webui
 from image_yolo_faces.ingest import FaceEncoder, ModelLike
 from image_yolo_faces.workspaces import (
     DEFAULT_WORKSPACE_NAME,
@@ -200,7 +200,7 @@ def main() -> None:
     workspaces_root.mkdir(parents=True, exist_ok=True)
     seed_workspace(workspaces_root)
 
-    setattr(webui, "scan_image_entry", fake_scan_image_entry)
+    webui.scan_image_entry = fake_scan_image_entry  # ty: ignore[invalid-assignment]
     appclass = webui.App(workspaces_root)
     app = appclass.create_app()
 
